@@ -1,0 +1,42 @@
+version: "3.8"
+
+services:
+  localstack:
+    image: localstack/localstack:3.2
+    container_name: image-pipeline-localstack
+    ports:
+      - "4566:4566"       # LocalStack gateway
+      - "4510-4559:4510-4559"  # External services range
+    environment:
+      - SERVICES=s3,sqs,sns,dynamodb,lambda,apigateway,iam,cloudwatch,ssm,xray
+      - DEBUG=0
+      - LAMBDA_EXECUTOR=docker
+      - LAMBDA_DOCKER_NETWORK=image-pipeline-net
+      - DOCKER_HOST=unix:///var/run/docker.sock
+      - AWS_DEFAULT_REGION=us-east-1
+      - AWS_ACCESS_KEY_ID=test
+      - AWS_SECRET_ACCESS_KEY=test
+      - PERSISTENCE=1
+      - SNAPSHOT_SAVE_STRATEGY=ON_SHUTDOWN
+      - SNAPSHOT_LOAD_STRATEGY=ON_STARTUP
+    volumes:
+      - localstack-data:/var/lib/localstack
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./init-aws.sh:/etc/localstack/init/ready.d/init-aws.sh
+      - ../lambdas:/app/lambdas:ro   # lambda zips built by package_lambdas.sh
+    networks:
+      - image-pipeline-net
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:4566/_localstack/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+networks:
+  image-pipeline-net:
+    name: image-pipeline-net
+
+volumes:
+  localstack-data:
+    name: image-pipeline-localstack-data
